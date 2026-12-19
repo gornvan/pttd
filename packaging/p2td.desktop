@@ -4,4 +4,6 @@ Name=p2td
 Comment=Push-to-talk (evdev / X11, PulseAudio)
 Exec=p2td
 Icon=p2td
+Terminal=false
 Categories=AudioVideo;Audio;
+Keywords=push-to-talk;ptt;microphone;mute;
