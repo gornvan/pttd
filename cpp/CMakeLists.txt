@@ -22,8 +22,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+include(GNUInstallDirs)
+
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg)
-find_package(X11 REQUIRED)
+find_package(X11 REQUIRED COMPONENTS Xtst)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse-simple)
 
@@ -46,7 +48,7 @@ target_link_libraries(p2td PRIVATE
     Qt6::Widgets
     Qt6::Svg
     X11::X11
-    Xtst
+    X11::Xtst
     PkgConfig::PULSE
 )
 
@@ -54,4 +56,10 @@ if(p2td_RELEASE_MINIMAL AND p2td_HAVE_RELEASE_IPO)
     set_property(TARGET p2td PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
 
-install(TARGETS p2td RUNTIME DESTINATION bin)
+install(TARGETS p2td RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# Desktop integration. The icon name in the .desktop file (Icon=p2td) resolves to this SVG.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/p2td.desktop"
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/p2td.svg"
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
