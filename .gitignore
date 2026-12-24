@@ -10,3 +10,5 @@ packaging/*.png
 
 cpp/build/
 /AppDir/
+result
+result-*

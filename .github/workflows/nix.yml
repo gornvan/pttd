@@ -1,0 +1,79 @@
+name: Nix
+
+# Verifies that the flake package builds and works. A release tag is itself the
+# published Nix package: consumers pin github:gornvan/pttd/<tag>. This workflow
+# does not gate the portable-tarball Release workflow.
+on:
+  pull_request:
+    paths:
+      - "nix/**"
+      - "flake.nix"
+      - "flake.lock"
+      - "default.nix"
+      - "cpp/**"
+      - "packaging/**"
+      - ".github/workflows/nix.yml"
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Check flake
+        run: nix flake check --print-build-logs
+
+      - name: Build
+        run: nix build .#p2td --print-build-logs
+
+      - name: Verify package contents
+        run: |
+          out="$(readlink -f result)"
+          test -x "$out/bin/p2td"
+          test -f "$out/share/applications/p2td.desktop"
+          test -f "$out/share/icons/hicolor/scalable/apps/p2td.svg"
+          # The wrapper must keep pactl (pulseaudio) and xdg-open (xdg-utils) reachable.
+          refs="$(nix-store --query --requisites "$out")"
+          grep -E -- '-pulseaudio-[0-9]' <<<"$refs"
+          grep -E -- '-xdg-utils-[0-9]' <<<"$refs"
+
+      - name: Smoke test (headless)
+        run: |
+          # Start the app headless. Without input access it exits with its own message
+          # (exit 1); if the runner exposes input devices it keeps running until the
+          # timeout (124). Both are fine. A broken Qt wrapper or missing library is not.
+          export HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen
+          unset DISPLAY
+          set +e
+          log="$(timeout 15 result/bin/p2td 2>&1)"
+          rc=$?
+          set -e
+          echo "$log"
+          echo "exit code: $rc"
+          if grep -qiE 'platform plugin|error while loading shared libraries|symbol lookup error' <<<"$log"; then
+            echo "app failed to start"; exit 1
+          fi
+          case "$rc" in 0|1|124) ;; *) echo "unexpected exit code"; exit 1 ;; esac
+
+      - name: Job summary
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          {
+            echo "### Use this release from a NixOS flake"
+            echo
+            echo '```nix'
+            echo "inputs.p2td.url = \"github:${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}\";"
+            echo "inputs.p2td.inputs.nixpkgs.follows = \"nixpkgs\";"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
