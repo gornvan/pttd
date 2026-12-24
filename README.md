@@ -144,6 +144,26 @@ Same repo script as [Releases (portable Linux)](#releases-portable-linux) — [`
 
 linuxdeploy binaries are downloaded automatically on first run (cached under `~/.cache/p2td-release-tools`).
 
+## Nix / NixOS
+
+The repo is a flake. A release tag is the published package, so you can pin any version:
+
+```nix
+# flake.nix of your NixOS / Home Manager config
+inputs.p2td.url = "github:gornvan/pttd/v0.6.3";   # use the tag you want
+inputs.p2td.inputs.nixpkgs.follows = "nixpkgs";
+
+# in your configuration:
+nixpkgs.overlays = [ inputs.p2td.overlays.default ];
+environment.systemPackages = [ pkgs.p2td ];
+users.users.<your-name>.extraGroups = [ "input" ];   # evdev access
+```
+
+Try it without installing: `nix run github:gornvan/pttd`. Install into your user profile
+(from a checkout or a tag): `scripts/nix-install.sh [install|upgrade|remove|list] [FLAKE_REF]`.
+Without flakes: `nix-build` / `nix-env -if .`. Audio needs PipeWire with `pipewire-pulse`
+(`services.pipewire.pulse.enable = true`) or PulseAudio.
+
 ## Releases (portable Linux)
 
 The GitHub Actions **Release** workflow and your machine can run the same script: [`.github/scripts/build-portable-bundle.sh`](.github/scripts/build-portable-bundle.sh).
