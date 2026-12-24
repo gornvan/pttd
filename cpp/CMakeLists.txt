@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(p2td VERSION 0.1.0 LANGUAGES CXX)
 
 option(p2td_RELEASE_MINIMAL "Release: optimize for size (-Os, --gc-sections, --as-needed)" OFF)
+option(p2td_INSTALL_TOOLS "Install the evdev helper scripts as p2td-watch-keyboard, p2td-watch-mice and p2td-diagnose-device-paths (needs python3 at runtime)" OFF)
 
 set(p2td_HAVE_RELEASE_IPO FALSE)
 if(p2td_RELEASE_MINIMAL)
@@ -57,6 +58,38 @@ if(p2td_RELEASE_MINIMAL AND p2td_HAVE_RELEASE_IPO)
 endif()
 
 install(TARGETS p2td RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# Optional helper scripts for finding KEY_*/BTN_* names. The scripts import their sibling
+# modules by plain `import`, so they are installed together under share/p2td/tools and the
+# commands in bin/ are symlinks to them (Python resolves the link to find the siblings).
+if(p2td_INSTALL_TOOLS)
+    set(p2td_TOOLS_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../.github/scripts")
+    set(p2td_TOOLS_DIR "${CMAKE_INSTALL_DATADIR}/p2td/tools")
+    install(PROGRAMS
+        "${p2td_TOOLS_SRC}/evdev-watch-keyboard.py"
+        "${p2td_TOOLS_SRC}/evdev-watch-mice.py"
+        "${p2td_TOOLS_SRC}/evdev-diagnose-device-paths.py"
+        DESTINATION ${p2td_TOOLS_DIR})
+    install(FILES
+        "${p2td_TOOLS_SRC}/evdev_code_tables.py"
+        "${p2td_TOOLS_SRC}/evdev_linux_codes.py"
+        DESTINATION ${p2td_TOOLS_DIR})
+    foreach(entry IN ITEMS
+            "evdev-watch-keyboard.py|p2td-watch-keyboard"
+            "evdev-watch-mice.py|p2td-watch-mice"
+            "evdev-diagnose-device-paths.py|p2td-diagnose-device-paths")
+        string(REPLACE "|" ";" entry_parts "${entry}")
+        list(GET entry_parts 0 tool_script)
+        list(GET entry_parts 1 tool_command)
+        file(RELATIVE_PATH tool_link_target "/${CMAKE_INSTALL_BINDIR}" "/${p2td_TOOLS_DIR}/${tool_script}")
+        install(CODE "
+            set(link_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
+            file(MAKE_DIRECTORY \"\${link_dir}\")
+            file(REMOVE \"\${link_dir}/${tool_command}\")
+            file(CREATE_LINK \"${tool_link_target}\" \"\${link_dir}/${tool_command}\" SYMBOLIC)
+        ")
+    endforeach()
+endif()
 
 # Desktop integration. The icon name in the .desktop file (Icon=p2td) resolves to this SVG.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/p2td.desktop"

@@ -7,6 +7,7 @@
   libx11,
   libxtst,
   libpulseaudio,
+  python3,
   pulseaudio,
   xdg-utils,
   glib,
@@ -27,6 +28,7 @@ stdenv.mkDerivation {
       ../cpp
       ../packaging
       ../.github/scripts/vendor
+      (lib.fileset.fileFilter (file: file.hasExt "py") ../.github/scripts)
     ];
   };
 
@@ -47,8 +49,11 @@ stdenv.mkDerivation {
     libx11
     libxtst
     libpulseaudio
+    python3 # runtime interpreter for the p2td-watch-* helper scripts (shebangs get patched)
   ]
   ++ lib.optional stdenv.hostPlatform.isLinux qt6.qtwayland;
+
+  cmakeFlags = [ (lib.cmakeBool "p2td_INSTALL_TOOLS" true) ];
 
   # p2td starts helper programs by bare name (pactl, xdg-open, gio), so they must
   # be on PATH at runtime; a Nix package has no global PATH to rely on.

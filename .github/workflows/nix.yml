@@ -43,6 +43,14 @@ jobs:
           test -x "$out/bin/p2td"
           test -f "$out/share/applications/p2td.desktop"
           test -f "$out/share/icons/hicolor/scalable/apps/p2td.svg"
+          # Helper commands must be installed, find their sibling modules through the
+          # symlink, and have a store-path python3 shebang (not /usr/bin/env python3).
+          for tool in p2td-watch-mice p2td-watch-keyboard p2td-diagnose-device-paths; do
+            test -L "$out/bin/$tool"
+            head -n 1 "$(readlink -f "$out/bin/$tool")" | grep -E '^#!/nix/store/[^ ]+/bin/python3'
+          done
+          "$out/bin/p2td-watch-mice" --help >/dev/null
+          "$out/bin/p2td-watch-keyboard" --help >/dev/null
           # The wrapper must keep pactl (pulseaudio) and xdg-open (xdg-utils) reachable.
           refs="$(nix-store --query --requisites "$out")"
           grep -E -- '-pulseaudio-[0-9]' <<<"$refs"
