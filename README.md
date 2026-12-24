@@ -46,6 +46,10 @@ The advised way of running the app -- as a daemon with a dedicated user in the `
 
 **Finding `BTN_*` / `KEY_*` codes (recommended)** — use evdev event devices, not X11 `xev` button numbers:
 
+> Installed via Nix (or any build with `-Dp2td_INSTALL_TOOLS=ON`), the scripts below are on your PATH as
+> `p2td-watch-mice`, `p2td-watch-keyboard` and `p2td-diagnose-device-paths`; use those names instead of the
+> `.github/scripts/*.py` paths. They need only Python 3.
+
 ```bash
 # Mice (multi-mouse safe)
 .github/scripts/evdev-watch-mice.py
@@ -161,7 +165,7 @@ users.users.<your-name>.extraGroups = [ "input" ];   # evdev access
 
 Try it without installing: `nix run github:gornvan/pttd`. Install into your user profile
 (from a checkout or a tag): `scripts/nix-install.sh [install|upgrade|remove|list] [FLAKE_REF]`.
-Without flakes: `nix-build` / `nix-env -if .`. Audio needs PipeWire with `pipewire-pulse`
+The package also installs the `p2td-watch-*` helper commands. Without flakes: `nix-build` / `nix-env -if .`. Audio needs PipeWire with `pipewire-pulse`
 (`services.pipewire.pulse.enable = true`) or PulseAudio.
 
 ## Releases (portable Linux)
