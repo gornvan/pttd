@@ -20,7 +20,6 @@ public:
 
 private:
     void bindFromEvdevCode(int evdevCode, const Callback &onPress, const Callback &onRelease);
-    static int resolveKeycodeFromKeysym(const QString &keysymName);
 
     MouseBinder mouseBinder_;
     KeyboardBinder keyboardBinder_;

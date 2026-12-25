@@ -6,8 +6,7 @@
 #include "evdev_to_x11_map.hpp"
 #include "xrecord_ptt_input_backend.hpp"
 
-#include <X11/Xlib.h>
-#include <X11/keysym.h>
+#include <QProcessEnvironment>
 
 XRecordPttInputBackend::XRecordPttInputBackend() = default;
 
@@ -18,6 +17,16 @@ XRecordPttInputBackend::~XRecordPttInputBackend() {
 bool XRecordPttInputBackend::loadBindingsFromConfig(const AppConfig &config, const Callback &onPress,
                                                     const Callback &onRelease) {
     anyBinding_ = false;
+
+    const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (env.value(QStringLiteral("XDG_SESSION_TYPE")) == QLatin1String("wayland") ||
+        env.contains(QStringLiteral("WAYLAND_DISPLAY"))) {
+        qWarning() << "XRecord: this looks like a Wayland session. XRecord only sees input that the compositor"
+                   << "delivers to X11 (XWayland) windows, so keys/buttons pressed while a native Wayland window"
+                   << "has focus will be missed. For reliable global input use the evdev backend"
+                   << "(add your user to the 'input' group).";
+    }
+
     for (const QString &token : config.bindPtt) {
         const std::optional<int> code = evdevCodeFromToken(token);
         if (!code) {
@@ -57,17 +66,14 @@ void XRecordPttInputBackend::bindFromEvdevCode(int evdevCode, const Callback &on
     }
 
     if (isEvdevKeyCode(evdevCode)) {
-        const std::optional<QString> keysymName = evdevCodeToXKeysymName(evdevCode);
-        if (!keysymName) {
-            qWarning() << "No X11 keysym mapping for evdev key code" << evdevCode;
+        const std::optional<int> keycode = evdevCodeToX11Keycode(evdevCode);
+        if (!keycode) {
+            qWarning() << "No X11 keycode for evdev key code" << evdevCode
+                       << "(X11 keycodes stop at 255, so evdev codes above 247 cannot be bound via XRecord)";
             return;
         }
-        const int keycode = resolveKeycodeFromKeysym(*keysymName);
-        if (keycode <= 0) {
-            qWarning() << "X11 keycode unavailable for keysym" << *keysymName << "(evdev code" << evdevCode << ")";
-            return;
-        }
-        keyboardBinder_.bind(keycode, onPress, onRelease);
+        qWarning() << "XRecord: mapping evdev key code" << evdevCode << "-> X11 keycode" << *keycode;
+        keyboardBinder_.bind(*keycode, onPress, onRelease);
         anyBinding_ = true;
         return;
     }
@@ -75,31 +81,3 @@ void XRecordPttInputBackend::bindFromEvdevCode(int evdevCode, const Callback &on
     qWarning() << "Unknown evdev code for XRecord binding:" << evdevCode;
 }
 
-int XRecordPttInputBackend::resolveKeycodeFromKeysym(const QString &keysymName) {
-    const QString trimmed = keysymName.trimmed();
-    if (trimmed.isEmpty()) {
-        return 0;
-    }
-
-    const QByteArray keysymUtf8 = trimmed.toUtf8();
-    const KeySym keysym = XStringToKeysym(keysymUtf8.constData());
-    if (keysym == NoSymbol) {
-        qWarning() << "Invalid X11 keysym:" << keysymName;
-        return -1;
-    }
-
-    Display *display = XOpenDisplay(nullptr);
-    if (!display) {
-        qWarning() << "Unable to open X display while resolving keysym:" << keysymName;
-        return -1;
-    }
-
-    const KeyCode keycode = XKeysymToKeycode(display, keysym);
-    XCloseDisplay(display);
-    if (keycode == 0) {
-        qWarning() << "X11 keysym is not mapped to any keycode on this layout:" << keysymName;
-        return -1;
-    }
-
-    return static_cast<int>(keycode);
-}
