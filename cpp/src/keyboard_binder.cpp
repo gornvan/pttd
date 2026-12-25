@@ -114,8 +114,10 @@ void KeyboardBinder::handleRecordData(XRecordInterceptData *data) {
         return;
     }
 
+    // XRecordInterceptData::data_len counts 4-byte units; each X event is 32 bytes.
+    const int totalBytes = static_cast<int>(data->data_len) * 4;
     const unsigned char *raw = reinterpret_cast<const unsigned char *>(data->data);
-    for (int offset = 0; offset + 1 < data->data_len; offset += 32) {
+    for (int offset = 0; offset + 32 <= totalBytes; offset += 32) {
         const int eventType = raw[offset] & 0x7F;
         const int keycode = raw[offset + 1];
 
@@ -131,6 +133,12 @@ void KeyboardBinder::handleRecordData(XRecordInterceptData *data) {
         }
         if (!found) {
             continue;
+        }
+
+        // Only bound keys are logged; logging every keystroke would leak typed text into logs.
+        if (eventType == KeyPress || eventType == KeyRelease) {
+            std::cerr << "XRecord key: " << (eventType == KeyPress ? "press" : "release") << " keycode " << keycode
+                      << " (matched binding)\n";
         }
 
         if (eventType == KeyPress && binding.onPress) {

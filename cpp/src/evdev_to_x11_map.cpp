@@ -21,38 +21,6 @@ QHash<int, int> buildEvdevToXButton() {
     return map;
 }
 
-QHash<int, QString> buildEvdevToKeysym() {
-    QHash<int, QString> map;
-    const auto add = [&](int code, const char *keysym) { map.insert(code, QString::fromLatin1(keysym)); };
-
-    add(KEY_CAPSLOCK, "Caps_Lock");
-    add(KEY_SCROLLLOCK, "Scroll_Lock");
-    add(KEY_SPACE, "space");
-    add(KEY_ENTER, "Return");
-    add(KEY_ESC, "Escape");
-    add(KEY_PAUSE, "Pause");
-    add(KEY_LEFTSHIFT, "Shift_L");
-    add(KEY_RIGHTSHIFT, "Shift_R");
-    add(KEY_LEFTCTRL, "Control_L");
-    add(KEY_RIGHTCTRL, "Control_R");
-    add(KEY_LEFTALT, "Alt_L");
-    add(KEY_RIGHTALT, "Alt_R");
-
-    for (int c = KEY_F1; c <= KEY_F24; ++c) {
-        map.insert(c, QStringLiteral("F%1").arg(c - KEY_F1 + 1));
-    }
-    for (int c = KEY_A; c <= KEY_Z; ++c) {
-        const char letter = static_cast<char>('a' + (c - KEY_A));
-        map.insert(c, QString(QChar(letter)));
-    }
-    for (int c = KEY_0; c <= KEY_9; ++c) {
-        const char digit = static_cast<char>('0' + (c - KEY_0));
-        map.insert(c, QString(QChar(digit)));
-    }
-
-    return map;
-}
-
 } // namespace
 
 std::optional<int> evdevCodeToX11MouseButton(int evdevCode) {
@@ -67,14 +35,18 @@ std::optional<int> evdevCodeToX11MouseButton(int evdevCode) {
     return std::nullopt;
 }
 
-std::optional<QString> evdevCodeToXKeysymName(int evdevCode) {
+std::optional<int> evdevCodeToX11Keycode(int evdevCode) {
     if (!isEvdevKeyCode(evdevCode)) {
         return std::nullopt;
     }
-    static const QHash<int, QString> table = buildEvdevToKeysym();
-    const auto it = table.constFind(evdevCode);
-    if (it != table.constEnd()) {
-        return *it;
+    // With the standard X.Org keyboard map ("evdev" keycodes, used by the evdev and libinput
+    // drivers and by XWayland) the X11 keycode is the Linux event code plus 8. This identifies
+    // the physical key, like the evdev backend does, independent of layout.
+    constexpr int kEvdevToX11KeycodeOffset = 8;
+    constexpr int kMaxX11Keycode = 255;
+    const int keycode = evdevCode + kEvdevToX11KeycodeOffset;
+    if (keycode > kMaxX11Keycode) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    return keycode;
 }

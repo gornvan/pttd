@@ -115,8 +115,10 @@ void MouseBinder::handleRecordData(XRecordInterceptData *data) {
         return;
     }
 
+    // XRecordInterceptData::data_len counts 4-byte units; each X event is 32 bytes.
+    const int totalBytes = static_cast<int>(data->data_len) * 4;
     const unsigned char *raw = reinterpret_cast<const unsigned char *>(data->data);
-    for (int offset = 0; offset + 1 < data->data_len; offset += 32) {
+    for (int offset = 0; offset + 32 <= totalBytes; offset += 32) {
         const int eventType = raw[offset] & 0x7F;
         if (eventType != ButtonPress && eventType != ButtonRelease) {
             continue;
