@@ -50,6 +50,7 @@ void XRecordPttInputBackend::bindFromEvdevCode(int evdevCode, const Callback &on
             qWarning() << "No X11 mapping for evdev button code" << evdevCode;
             return;
         }
+        qWarning() << "XRecord: mapping evdev button code" << evdevCode << "-> X11 button" << *xButton;
         mouseBinder_.bind(*xButton, onPress, onRelease);
         anyBinding_ = true;
         return;

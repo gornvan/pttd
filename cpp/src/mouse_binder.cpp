@@ -14,6 +14,7 @@ void MouseBinder::bind(int button, Callback onPress, Callback onRelease) {
         std::lock_guard<std::mutex> lock(mutex_);
         bindings_[button] = Binding{std::move(onPress), std::move(onRelease)};
     }
+    std::cerr << "XRecord mouse: bound X11 button " << button << '\n';
     if (!started_) {
         start();
     }
@@ -117,7 +118,11 @@ void MouseBinder::handleRecordData(XRecordInterceptData *data) {
     const unsigned char *raw = reinterpret_cast<const unsigned char *>(data->data);
     for (int offset = 0; offset + 1 < data->data_len; offset += 32) {
         const int eventType = raw[offset] & 0x7F;
+        if (eventType != ButtonPress && eventType != ButtonRelease) {
+            continue;
+        }
         const int button = raw[offset + 1];
+        const char *kind = (eventType == ButtonPress) ? "press" : "release";
 
         Binding binding;
         bool found = false;
@@ -129,6 +134,13 @@ void MouseBinder::handleRecordData(XRecordInterceptData *data) {
                 found = true;
             }
         }
+
+        if (found) {
+            std::cerr << "XRecord mouse: " << kind << " button " << button << " (matched binding)\n";
+        } else {
+            std::cerr << "XRecord mouse: " << kind << " button " << button << " (no binding)\n";
+        }
+
         if (!found) {
             continue;
         }
