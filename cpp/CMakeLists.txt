@@ -24,7 +24,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(GNUInstallDirs)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg DBus)
 find_package(X11 REQUIRED COMPONENTS Xtst)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse-simple)
@@ -37,6 +37,9 @@ add_executable(p2td
     ${CPP_SOURCES}
 )
 
+# Headers with Q_OBJECT classes must be listed so AUTOMOC finds them (they live in include/).
+target_sources(p2td PRIVATE include/portal_ptt_input_backend.hpp)
+
 target_include_directories(p2td PRIVATE
     include
     "${CMAKE_CURRENT_SOURCE_DIR}/../.github/scripts/vendor"
@@ -47,6 +50,7 @@ target_link_libraries(p2td PRIVATE
     Qt6::Gui
     Qt6::Widgets
     Qt6::Svg
+    Qt6::DBus
     X11::X11
     X11::Xtst
     PkgConfig::PULSE
@@ -59,7 +63,10 @@ endif()
 install(TARGETS p2td RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # Desktop integration. The icon name in the .desktop file (Icon=p2td) resolves to this SVG.
+# The desktop file is installed under the application ID (kAppId in include/app_identity.hpp),
+# because desktop portals match the ID against the .desktop file's basename.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/p2td.desktop"
+        RENAME io.github.gornvan.p2td.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/p2td.svg"
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

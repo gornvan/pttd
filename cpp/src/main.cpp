@@ -9,6 +9,7 @@
 
 #include <X11/Xlib.h>
 
+#include "app_identity.hpp"
 #include "config_manager.hpp"
 #include "ptt_input_backend.hpp"
 #include "pulseaudio_controller.hpp"
@@ -45,6 +46,7 @@ void openConfigFile(const QString &path) {
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("p2td");
+    app.setDesktopFileName(QString::fromLatin1(kAppId));
 
     const AppConfig config = ConfigManager::readConfig();
 
@@ -112,7 +114,8 @@ int main(int argc, char *argv[]) {
     std::unique_ptr<PttInputBackend> input = createPttInputBackend(config, onPress, onRelease);
     if (!input) {
         qCritical() << "No PTT input backend available.";
-        qCritical() << "Prefer evdev: add your user to the 'input' group and set BIND_PTT in"
+        qCritical() << "Preferred: a desktop with the XDG GlobalShortcuts portal (GNOME 48+, KDE Plasma, ...).";
+        qCritical() << "Alternatively evdev: add your user to the 'input' group and set BIND_PTT in"
                     << ConfigManager::configPath();
         qCritical() << "On X11, XRecord fallback also requires DISPLAY and the XRecord extension.";
         return 1;
