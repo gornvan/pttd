@@ -144,6 +144,20 @@ AppConfig ConfigManager::readConfig() {
             }
             continue;
         }
+        if (key == "PTT_BACKEND") {
+            const QString v = value.toLower();
+            if (v == "auto" || v == "portal" || v == "evdev" || v == "xrecord") {
+                parsed.pttBackend = v;
+            } else {
+                qWarning() << "Invalid PTT_BACKEND" << value << "(use auto, portal, evdev or xrecord); using auto";
+                needsRewrite = true;
+            }
+            continue;
+        }
+        if (key == "PORTAL_TRIGGER") {
+            parsed.portalTrigger = value;
+            continue;
+        }
         if (key == "CACHE_INPUTS") {
             bool out = defaults.cacheInputs;
             if (parseBool(value, out)) {
@@ -218,6 +232,10 @@ bool ConfigManager::writeConfig(const AppConfig &config, const QVariantMap &extr
     out << "CACHE_INPUTS: " << toYamlBool(config.cacheInputs) << "\n";
     out << "MUTE_DELAY_MS: " << qMax(0, config.muteDelayMs) << "\n";
     out << "SHOW_TRAY_ICON: " << toYamlBool(config.showTrayIcon) << "\n";
+    out << "PTT_BACKEND: " << config.pttBackend << "\n";
+    if (!config.portalTrigger.isEmpty()) {
+        out << "PORTAL_TRIGGER: " << config.portalTrigger << "\n";
+    }
 
     for (auto it = extraKeys.constBegin(); it != extraKeys.constEnd(); ++it) {
         out << it.key() << ": " << it.value().toString() << "\n";

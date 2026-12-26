@@ -144,6 +144,23 @@ Same repo script as [Releases (portable Linux)](#releases-portable-linux) — [`
 
 linuxdeploy binaries are downloaded automatically on first run (cached under `~/.cache/p2td-release-tools`).
 
+## Input backends
+
+p2td picks how to see your push-to-talk input, in this order (`PTT_BACKEND: auto`, the default):
+
+1. **XDG GlobalShortcuts portal** (preferred). The desktop owns the shortcut, so p2td needs no
+   access to `/dev/input` and works on Wayland. The first start shows your desktop's dialog to
+   assign the keys; the choice is remembered. Suggest a default with
+   `PORTAL_TRIGGER: CTRL+ALT+space` (modifiers `CTRL ALT SHIFT NUM LOGO` plus an XKB key name).
+   Needs a desktop whose portal implements GlobalShortcuts (GNOME 48+, KDE Plasma; others vary).
+   The portal cannot bind **mouse buttons**: `BTN_*` entries in `BIND_PTT` are handed to evdev or
+   XRecord instead (see below), and `KEY_*` entries are ignored while the portal is used.
+2. **evdev** (`/dev/input`, needs the `input` group; works on X11 and Wayland, all `BIND_PTT` tokens).
+3. **XRecord** (X11 only; on Wayland it only sees XWayland windows).
+
+Force one with `PTT_BACKEND: portal | evdev | xrecord` (for example `evdev` if you prefer `BIND_PTT`
+over the desktop's dialog).
+
 ## Nix / NixOS
 
 The repo is a flake. A release tag is the published package, so you can pin any version:
