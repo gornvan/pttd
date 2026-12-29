@@ -161,6 +161,21 @@ p2td picks how to see your push-to-talk input, in this order (`PTT_BACKEND: auto
 Force one with `PTT_BACKEND: portal | evdev | xrecord` (for example `evdev` if you prefer `BIND_PTT`
 over the desktop's dialog).
 
+### Forgetting the saved shortcut keys (KDE)
+
+The desktop portal never tells p2td which keys you picked, and it has no call to undo them, so
+p2td cannot "ask again" by itself: KDE remembers the assignment and skips the dialog on the next
+start. To start over, quit p2td and run
+
+```bash
+p2td --clean-x-binding-permissions
+```
+
+This asks KDE's `org.kde.kglobalaccel` service to unregister p2td's shortcuts (the component named
+`io.github.gornvan.p2td`, plus stale `io.github.gornvan.p2td_*` entries left by Plasma older than 6.3),
+then exits. On desktops without that service it only prints a hint. By hand: System Settings →
+Keyboard → Shortcuts, find p2td and remove it.
+
 ## Nix / NixOS
 
 The repo is a flake. A release tag is the published package, so you can pin any version:
