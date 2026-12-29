@@ -17,7 +17,21 @@ constexpr const char *kPath = "/org/freedesktop/portal/desktop";
 constexpr const char *kShortcutsInterface = "org.freedesktop.portal.GlobalShortcuts";
 constexpr const char *kRequestInterface = "org.freedesktop.portal.Request";
 constexpr const char *kSessionInterface = "org.freedesktop.portal.Session";
-constexpr const char *kShortcutId = "ptt";
+constexpr int kShortcutSlots = 5;
+
+// Slot 0 keeps the original id "ptt" so an assignment made with earlier versions survives.
+QString shortcutIdForSlot(int slot) {
+    return slot == 0 ? QStringLiteral("ptt") : QStringLiteral("ptt%1").arg(slot + 1);
+}
+
+bool isPttShortcutId(const QString &id) {
+    for (int slot = 0; slot < kShortcutSlots; ++slot) {
+        if (id == shortcutIdForSlot(slot)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // How long to wait for CreateSession, and for BindShortcuts to answer before assuming the desktop
 // is showing its shortcut dialog and waiting for the user.
@@ -69,16 +83,23 @@ bool PortalPttInputBackend::loadBindingsFromConfig(const AppConfig &config, cons
     onPress_ = onPress;
     onRelease_ = onRelease;
 
-    preferredTrigger_.clear();
-    const QString trigger = config.portalTrigger.trimmed();
-    if (!trigger.isEmpty()) {
-        // XDG shortcuts spec: modifiers and an XKB key name joined with '+', e.g. CTRL+ALT+space.
-        static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9_]+(\\+[A-Za-z0-9_]+)*$"));
-        if (valid.match(trigger).hasMatch()) {
-            preferredTrigger_ = trigger;
-        } else {
-            qWarning() << "Ignoring invalid PORTAL_TRIGGER (expected e.g. CTRL+ALT+space):" << trigger;
+    preferredTriggers_.clear();
+    // XDG shortcuts spec: modifiers and an XKB key name joined with '+', e.g. CTRL+ALT+space.
+    static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9_]+(\\+[A-Za-z0-9_]+)*$"));
+    for (const QString &raw : config.portalTriggers) {
+        const QString trigger = raw.trimmed();
+        if (trigger.isEmpty()) {
+            continue;
         }
+        if (!valid.match(trigger).hasMatch()) {
+            qWarning() << "Ignoring invalid PORTAL_TRIGGERS entry (expected e.g. CTRL+ALT+space):" << trigger;
+            continue;
+        }
+        if (preferredTriggers_.size() >= kShortcutSlots) {
+            qWarning() << "Only" << kShortcutSlots << "push-to-talk shortcuts are supported; ignoring" << trigger;
+            continue;
+        }
+        preferredTriggers_.append(trigger);
     }
     return true;
 }
@@ -182,15 +203,18 @@ bool PortalPttInputBackend::start() {
                  QStringLiteral("Deactivated"), this,
                  SLOT(onDeactivated(QDBusObjectPath, QString, qulonglong, QVariantMap)));
 
-    // 3. BindShortcuts: one shortcut, the desktop lets the user pick the keys.
-    PortalShortcut shortcut;
-    shortcut.id = QString::fromLatin1(kShortcutId);
-    shortcut.props.insert(QStringLiteral("description"),
-                          QStringLiteral("Push to talk (unmute the microphone while held)"));
-    if (!preferredTrigger_.isEmpty()) {
-        shortcut.props.insert(QStringLiteral("preferred_trigger"), preferredTrigger_);
+    // 3. BindShortcuts: five equivalent slots; the user assigns keys to any of them, others stay empty.
+    QList<PortalShortcut> shortcuts;
+    for (int slot = 0; slot < kShortcutSlots; ++slot) {
+        PortalShortcut shortcut;
+        shortcut.id = shortcutIdForSlot(slot);
+        shortcut.props.insert(QStringLiteral("description"),
+                              QStringLiteral("Push to talk %1 (unmute the microphone while held)").arg(slot + 1));
+        if (slot < preferredTriggers_.size()) {
+            shortcut.props.insert(QStringLiteral("preferred_trigger"), preferredTriggers_.at(slot));
+        }
+        shortcuts.append(shortcut);
     }
-    const QList<PortalShortcut> shortcuts{shortcut};
 
     const QString bindToken = randomToken(QStringLiteral("p2td_bind_"));
     QVariantMap bindOptions;
@@ -226,12 +250,19 @@ void PortalPttInputBackend::logBindResult(uint code, const QVariantMap &results)
         return;
     }
     const QList<PortalShortcut> bound = qdbus_cast<QList<PortalShortcut>>(results.value(QStringLiteral("shortcuts")));
+    int assigned = 0;
     for (const PortalShortcut &s : bound) {
-        qInfo() << "Portal PTT: shortcut" << s.id << "bound, trigger:"
-                << s.props.value(QStringLiteral("trigger_description")).toString();
+        const QString trigger = s.props.value(QStringLiteral("trigger_description")).toString();
+        if (!trigger.isEmpty()) {
+            ++assigned;
+            qInfo() << "Portal PTT: shortcut" << s.id << "assigned to" << trigger;
+        }
     }
-    if (bound.isEmpty()) {
-        qInfo() << "Portal PTT: shortcut bound";
+    if (assigned == 0) {
+        qWarning() << "Portal PTT: none of the" << kShortcutSlots
+                   << "push-to-talk shortcuts has a key yet; assign at least one in your desktop's shortcut settings.";
+    } else {
+        qInfo() << "Portal PTT:" << assigned << "of" << kShortcutSlots << "shortcuts have a key; unassigned ones are ignored";
     }
 }
 
@@ -249,23 +280,35 @@ void PortalPttInputBackend::onResponse(uint code, const QVariantMap &results) {
 
 void PortalPttInputBackend::onActivated(const QDBusObjectPath &session, const QString &shortcutId, qulonglong,
                                         const QVariantMap &) {
-    if (session.path() != sessionPath_ || shortcutId != QLatin1String(kShortcutId)) {
+    if (session.path() != sessionPath_ || !isPttShortcutId(shortcutId)) {
         return;
     }
-    qInfo() << "Portal PTT: pressed";
-    if (onPress_) {
-        onPress_(0);
+    const bool wasIdle = active_.isEmpty();
+    active_.insert(shortcutId);
+    qInfo() << "Portal PTT: key down (" << shortcutId << ")";
+    if (wasIdle) {
+        qInfo() << "Portal PTT: pressed";
+        if (onPress_) {
+            onPress_(0);
+        }
     }
 }
 
 void PortalPttInputBackend::onDeactivated(const QDBusObjectPath &session, const QString &shortcutId, qulonglong,
                                           const QVariantMap &) {
-    if (session.path() != sessionPath_ || shortcutId != QLatin1String(kShortcutId)) {
+    if (session.path() != sessionPath_ || !isPttShortcutId(shortcutId)) {
         return;
     }
-    qInfo() << "Portal PTT: released";
-    if (onRelease_) {
-        onRelease_(0);
+    if (!active_.remove(shortcutId)) {
+        return; // not held (e.g. a release we never saw the press for)
+    }
+    qInfo() << "Portal PTT: key up (" << shortcutId << ")";
+    // Push-to-talk stays active until the last held key is let go.
+    if (active_.isEmpty()) {
+        qInfo() << "Portal PTT: released";
+        if (onRelease_) {
+            onRelease_(0);
+        }
     }
 }
 
@@ -282,5 +325,6 @@ void PortalPttInputBackend::stop() {
         bus_.call(close, QDBus::Block, 2000);
     }
     sessionPath_.clear();
+    active_.clear();
     started_ = false;
 }

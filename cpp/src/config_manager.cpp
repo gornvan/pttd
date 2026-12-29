@@ -154,8 +154,12 @@ AppConfig ConfigManager::readConfig() {
             }
             continue;
         }
-        if (key == "PORTAL_TRIGGER") {
-            parsed.portalTrigger = value;
+        if (key == "PORTAL_TRIGGER") { // single trigger (older config): it becomes the first slot
+            parsed.portalTriggers.prepend(value);
+            continue;
+        }
+        if (key == "PORTAL_TRIGGERS") {
+            parsed.portalTriggers.append(parseStringListValue(value));
             continue;
         }
         if (key == "CACHE_INPUTS") {
@@ -233,8 +237,8 @@ bool ConfigManager::writeConfig(const AppConfig &config, const QVariantMap &extr
     out << "MUTE_DELAY_MS: " << qMax(0, config.muteDelayMs) << "\n";
     out << "SHOW_TRAY_ICON: " << toYamlBool(config.showTrayIcon) << "\n";
     out << "PTT_BACKEND: " << config.pttBackend << "\n";
-    if (!config.portalTrigger.isEmpty()) {
-        out << "PORTAL_TRIGGER: " << config.portalTrigger << "\n";
+    if (!config.portalTriggers.isEmpty()) {
+        out << "PORTAL_TRIGGERS: " << formatYamlStringList(config.portalTriggers) << "\n";
     }
 
     for (auto it = extraKeys.constBegin(); it != extraKeys.constEnd(); ++it) {
