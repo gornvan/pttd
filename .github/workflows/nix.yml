@@ -41,7 +41,7 @@ jobs:
         run: |
           out="$(readlink -f result)"
           test -x "$out/bin/p2td"
-          test -f "$out/share/applications/p2td.desktop"
+          test -f "$out/share/applications/io.github.gornvan.p2td.desktop"
           test -f "$out/share/icons/hicolor/scalable/apps/p2td.svg"
           # The wrapper must keep pactl (pulseaudio) and xdg-open (xdg-utils) reachable.
           refs="$(nix-store --query --requisites "$out")"
