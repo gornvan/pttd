@@ -6,6 +6,8 @@
 #include <QDBusConnection>
 #include <QDBusObjectPath>
 #include <QList>
+#include <QSet>
+#include <QStringList>
 #include <QMetaType>
 #include <QObject>
 #include <QString>
@@ -24,9 +26,11 @@ const QDBusArgument &operator>>(const QDBusArgument &arg, PortalShortcut &shortc
 
 /// Push-to-talk through the XDG GlobalShortcuts portal (org.freedesktop.portal.GlobalShortcuts).
 ///
-/// Registers a single shortcut ("ptt"); the desktop lets the user assign the keys. Keyboard
-/// shortcuts only: the portal's trigger format has no pointer buttons. Works on Wayland without
-/// any elevated input access. BIND_PTT is not used (the desktop owns the assignment).
+/// Registers five equivalent push-to-talk shortcuts ("ptt", "ptt2" ... "ptt5"); the desktop lets
+/// the user assign keys to any of them and leave the rest empty. Push-to-talk is active while at
+/// least one assigned key is held. Keyboard shortcuts only: the portal's trigger format has no
+/// pointer buttons. Works on Wayland without elevated input access. BIND_PTT is not used (the
+/// desktop owns the assignment).
 class PortalPttInputBackend : public QObject, public PttInputBackend {
     Q_OBJECT
 public:
@@ -60,7 +64,8 @@ private:
     QDBusConnection bus_;
     Callback onPress_;
     Callback onRelease_;
-    QString preferredTrigger_;
+    QStringList preferredTriggers_;
+    QSet<QString> active_; // shortcut ids currently held
     QString sessionPath_;
     QString pendingBindPath_;
     bool started_{false};

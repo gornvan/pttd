@@ -11,8 +11,9 @@ struct AppConfig {
     bool showTrayIcon = true;
     // Which input backend to use: auto (portal, then evdev, then xrecord), portal, evdev or xrecord.
     QString pttBackend = QStringLiteral("auto");
-    // Preferred key for the XDG GlobalShortcuts portal, e.g. "CTRL+ALT+space"; empty = let the desktop ask.
-    QString portalTrigger;
+    // Preferred keys for the XDG GlobalShortcuts portal's push-to-talk slots (up to 5), e.g.
+    // "CTRL+ALT+space". Empty or fewer entries = the remaining slots are left for the user to assign.
+    QStringList portalTriggers;
 };
 
 class ConfigManager {

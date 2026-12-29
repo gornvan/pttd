@@ -101,7 +101,7 @@ std::unique_ptr<PttInputBackend> addMouseCompanion(std::unique_ptr<PttInputBacke
     }
     if (hasKeyTokens) {
         qInfo() << "Portal backend active: keyboard keys in BIND_PTT are ignored; the shortcut is chosen in the"
-                << "desktop's shortcut settings (optionally suggested with PORTAL_TRIGGER).";
+                << "desktop's shortcut settings (optionally suggested with PORTAL_TRIGGERS).";
     }
     if (mouseConfig.bindPtt.isEmpty()) {
         return portal;
